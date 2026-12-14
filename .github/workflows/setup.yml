@@ -1,0 +1,25 @@
+name: Setup Telegram
+on:
+  workflow_dispatch:
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find group
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, json, urllib.request
+          token = os.environ["BOT_TOKEN"]
+          url = f"https://api.telegram.org/bot{token}/getUpdates"
+          try:
+              data = json.load(urllib.request.urlopen(url))
+          except Exception:
+              raise SystemExit("Telegram API error")
+          for update in data.get("result", []):
+              msg = update.get("message", {})
+              if msg.get("text") == "/timer@Ka77abot":
+                  print("CHAT_ID:", msg["chat"]["id"])
+          PY
