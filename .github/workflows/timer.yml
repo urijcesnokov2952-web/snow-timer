@@ -1,0 +1,72 @@
+name: Rider Slot Club Timer
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+
+concurrency:
+  group: snow-timer
+  cancel-in-progress: false
+
+jobs:
+  timer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update Telegram timer
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          MESSAGE_ID: ${{ vars.MESSAGE_ID }}
+        run: |
+          python - <<'PY'
+          import os, json, urllib.request
+          from datetime import datetime, timezone
+
+          target = datetime.fromisoformat(
+              "2027-01-18T00:00:00+03:00"
+          )
+          seconds = max(0, int(
+              (target - datetime.now(timezone.utc)).total_seconds()
+          ))
+          days, rest = divmod(seconds, 86400)
+          hours, rest = divmod(rest, 3600)
+          minutes = rest // 60
+
+          text = (
+              "🏂 Rider’s Slot Club 2027 🏔️\n\n"
+              "❄️ До поездки осталось:\n\n"
+              f"📅 {days} дней\n"
+              f"⏰ {hours} часов\n"
+              f"⏳ {minutes} минут\n\n"
+              "🎿 18.01.2027 • 00:00 МСК"
+          )
+
+          if seconds == 0:
+              text = "🏂 Rider’s Slot Club 2027\n\n🔥 Поехали!"
+
+          token = os.environ["BOT_TOKEN"]
+          chat = os.environ["CHAT_ID"]
+          mid = os.environ.get("MESSAGE_ID")
+
+          payload = {"chat_id": chat, "text": text}
+          method = "sendMessage"
+
+          if mid:
+              method = "editMessageText"
+              payload["message_id"] = int(mid)
+
+          url = f"https://api.telegram.org/bot{token}/{method}"
+          req = urllib.request.Request(
+              url,
+              data=json.dumps(payload).encode(),
+              headers={"Content-Type": "application/json"}
+          )
+          try:
+              result = json.load(
+                  urllib.request.urlopen(req, timeout=30)
+              )
+              print("MESSAGE_ID:", result["result"]["message_id"])
+          except Exception:
+              raise SystemExit("Telegram API error")
+          PY
